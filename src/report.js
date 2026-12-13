@@ -1,29 +1,13 @@
 import { formatAge, hoursSince } from "./format.js";
 import { isOverdueFor } from "./week.js";
-
-const statusRank = {
-  open: 1,
-  "in-progress": 2,
-  blocked: 3,
-  review: 4,
-  done: 5,
-};
-
-function statusLabel(st) {
-  if (st === "in-progress") {
-    return "In progress";
-  }
-  if (st === "blocked") {
-    return "Blocked";
-  }
-  if (st === "review") {
-    return "Review";
-  }
-  if (st === "done") {
-    return "Done";
-  }
-  return "Open";
-}
+import {
+  getStatusLabel,
+  HIGH_PRIORITY_AGE_HOURS,
+  MEDIUM_PRIORITY_AGE_HOURS,
+  PRIORITY_LABEL,
+  PRIORITY_RANK,
+  STATUS_RANK,
+} from "./policy.js";
 
 export function buildMaintenanceReport(requests, nowText) {
   if (!Array.isArray(requests)) {
@@ -64,19 +48,19 @@ export function buildMaintenanceReport(requests, nowText) {
 
     let x;
     if (item.impact === "high") {
-      x = "HIGH";
-    } else if (age >= 72) {
-      x = "HIGH";
-    } else if (item.impact === "medium" || age >= 24) {
-      x = "MEDIUM";
+      x = PRIORITY_LABEL.HIGH;
+    } else if (age >= HIGH_PRIORITY_AGE_HOURS) {
+      x = PRIORITY_LABEL.HIGH;
+    } else if (item.impact === "medium" || age >= MEDIUM_PRIORITY_AGE_HOURS) {
+      x = PRIORITY_LABEL.MEDIUM;
     } else {
-      x = "LOW";
+      x = PRIORITY_LABEL.LOW;
     }
 
     d.push({
       id: item.id,
       priority: x,
-      priorityRank: x === "HIGH" ? 3 : x === "MEDIUM" ? 2 : 1,
+      priorityRank: PRIORITY_RANK[x],
       age,
       status: item.status,
       title: item.title,
@@ -90,7 +74,7 @@ export function buildMaintenanceReport(requests, nowText) {
     if (left.age !== right.age) {
       return right.age - left.age;
     }
-    return statusRank[left.status] - statusRank[right.status];
+    return STATUS_RANK[left.status] - STATUS_RANK[right.status];
   });
 
   let reportText = "MAINTENANCE REPORT\n";
@@ -107,7 +91,7 @@ export function buildMaintenanceReport(requests, nowText) {
     reportText += [
       item.id,
       item.priority,
-      statusLabel(item.status),
+      getStatusLabel(item.status),
       formatAge(item.age),
       item.title,
     ].join(" | ");
