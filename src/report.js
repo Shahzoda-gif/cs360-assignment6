@@ -7,56 +7,66 @@ import {
   STATUS_RANK,
 } from "./policy.js";
 
-export function buildMaintenanceReport(requests, nowText) {
+function buildRequestEntry(request, nowText) {
+  const age = hoursSince(request.createdAt, nowText);
+  if (Number.isNaN(age)) {
+    throw new Error(`Invalid date in request ${request.id}`);
+  }
+
+  const priority = determinePriority(request, age);
+  return {
+    id: request.id,
+    priority,
+    priorityRank: PRIORITY_RANK[priority],
+    age,
+    status: request.status,
+    title: request.title,
+  };
+}
+
+function countRequests(requests, nowText) {
   if (!Array.isArray(requests)) {
     throw new TypeError("requests must be an array");
   }
 
-  const reportEntries = [];
-  let totalRequests = 0;
-  let open = 0;
-  let inProgress = 0;
-  let blocked = 0;
-  let review = 0;
-  let done = 0;
-  let overdue = 0;
+  const counts = {
+    total: 0,
+    open: 0,
+    inProgress: 0,
+    blocked: 0,
+    review: 0,
+    done: 0,
+    overdue: 0,
+  };
+  const entries = [];
 
   for (const item of requests) {
-    const age = hoursSince(item.createdAt, nowText);
-    if (Number.isNaN(age)) {
-      throw new Error(`Invalid date in request ${item.id}`);
-    }
+    const entry = buildRequestEntry(item, nowText);
+    entries.push(entry);
+    counts.total += 1;
 
-    totalRequests += 1;
     if (item.status === "open") {
-      open += 1;
+      counts.open += 1;
     } else if (item.status === "in-progress") {
-      inProgress += 1;
+      counts.inProgress += 1;
     } else if (item.status === "blocked") {
-      blocked += 1;
+      counts.blocked += 1;
     } else if (item.status === "review") {
-      review += 1;
+      counts.review += 1;
     } else if (item.status === "done") {
-      done += 1;
+      counts.done += 1;
     }
 
     if (isOverdueFor(item.createdAt, nowText, item.status)) {
-      overdue += 1;
+      counts.overdue += 1;
     }
-
-    const priority = determinePriority(item, age);
-
-    reportEntries.push({
-      id: item.id,
-      priority,
-      priorityRank: PRIORITY_RANK[priority],
-      age,
-      status: item.status,
-      title: item.title,
-    });
   }
 
-  reportEntries.sort((left, right) => {
+  return { counts, entries };
+}
+
+function sortReportEntries(entries) {
+  return [...entries].sort((left, right) => {
     if (left.priorityRank !== right.priorityRank) {
       return right.priorityRank - left.priorityRank;
     }
@@ -65,27 +75,38 @@ export function buildMaintenanceReport(requests, nowText) {
     }
     return STATUS_RANK[left.status] - STATUS_RANK[right.status];
   });
+}
 
-  let reportText = "MAINTENANCE REPORT\n";
-  reportText += `Total: ${totalRequests}\n`;
-  reportText += `Open: ${open}\n`;
-  reportText += `In progress: ${inProgress}\n`;
-  reportText += `Blocked: ${blocked}\n`;
-  reportText += `Review: ${review}\n`;
-  reportText += `Done: ${done}\n`;
-  reportText += `Overdue: ${overdue}\n`;
-  reportText += "--\n";
+function formatMaintenanceReport(counts, sortedEntries) {
+  const lines = [
+    "MAINTENANCE REPORT",
+    `Total: ${counts.total}`,
+    `Open: ${counts.open}`,
+    `In progress: ${counts.inProgress}`,
+    `Blocked: ${counts.blocked}`,
+    `Review: ${counts.review}`,
+    `Done: ${counts.done}`,
+    `Overdue: ${counts.overdue}`,
+    "--",
+  ];
 
-  for (const item of reportEntries) {
-    reportText += [
-      item.id,
-      item.priority,
-      getStatusLabel(item.status),
-      formatAge(item.age),
-      item.title,
-    ].join(" | ");
-    reportText += "\n";
+  for (const item of sortedEntries) {
+    lines.push(
+      [
+        item.id,
+        item.priority,
+        getStatusLabel(item.status),
+        formatAge(item.age),
+        item.title,
+      ].join(" | "),
+    );
   }
 
-  return reportText.trimEnd();
+  return lines.join("\n");
+}
+
+export function buildMaintenanceReport(requests, nowText) {
+  const { counts, entries } = countRequests(requests, nowText);
+  const sortedEntries = sortReportEntries(entries);
+  return formatMaintenanceReport(counts, sortedEntries);
 }
