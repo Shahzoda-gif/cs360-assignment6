@@ -1,3 +1,4 @@
+import { elapsedHours } from "./format.js";
 import { OVERDUE_HOURS } from "./policy.js";
 
 export function isOverdueFor(createdAt, nowText, status) {
@@ -5,12 +6,10 @@ export function isOverdueFor(createdAt, nowText, status) {
     return false;
   }
 
-  const a = new Date(createdAt);
-  const b = new Date(nowText);
-
-  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) {
+  const hours = elapsedHours(createdAt, nowText);
+  if (Number.isNaN(hours)) {
     return false;
   }
 
-  return (b.getTime() - a.getTime()) / 3600000 >= OVERDUE_HOURS;
+  return hours >= OVERDUE_HOURS;
 }
