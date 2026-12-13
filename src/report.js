@@ -1,10 +1,8 @@
 import { formatAge, hoursSince } from "./format.js";
 import { isOverdueFor } from "./week.js";
 import {
+  determinePriority,
   getStatusLabel,
-  HIGH_PRIORITY_AGE_HOURS,
-  MEDIUM_PRIORITY_AGE_HOURS,
-  PRIORITY_LABEL,
   PRIORITY_RANK,
   STATUS_RANK,
 } from "./policy.js";
@@ -14,8 +12,8 @@ export function buildMaintenanceReport(requests, nowText) {
     throw new TypeError("requests must be an array");
   }
 
-  const d = [];
-  let n = 0;
+  const reportEntries = [];
+  let totalRequests = 0;
   let open = 0;
   let inProgress = 0;
   let blocked = 0;
@@ -29,7 +27,7 @@ export function buildMaintenanceReport(requests, nowText) {
       throw new Error(`Invalid date in request ${item.id}`);
     }
 
-    n += 1;
+    totalRequests += 1;
     if (item.status === "open") {
       open += 1;
     } else if (item.status === "in-progress") {
@@ -46,28 +44,19 @@ export function buildMaintenanceReport(requests, nowText) {
       overdue += 1;
     }
 
-    let x;
-    if (item.impact === "high") {
-      x = PRIORITY_LABEL.HIGH;
-    } else if (age >= HIGH_PRIORITY_AGE_HOURS) {
-      x = PRIORITY_LABEL.HIGH;
-    } else if (item.impact === "medium" || age >= MEDIUM_PRIORITY_AGE_HOURS) {
-      x = PRIORITY_LABEL.MEDIUM;
-    } else {
-      x = PRIORITY_LABEL.LOW;
-    }
+    const priority = determinePriority(item, age);
 
-    d.push({
+    reportEntries.push({
       id: item.id,
-      priority: x,
-      priorityRank: PRIORITY_RANK[x],
+      priority,
+      priorityRank: PRIORITY_RANK[priority],
       age,
       status: item.status,
       title: item.title,
     });
   }
 
-  d.sort((left, right) => {
+  reportEntries.sort((left, right) => {
     if (left.priorityRank !== right.priorityRank) {
       return right.priorityRank - left.priorityRank;
     }
@@ -78,7 +67,7 @@ export function buildMaintenanceReport(requests, nowText) {
   });
 
   let reportText = "MAINTENANCE REPORT\n";
-  reportText += `Total: ${n}\n`;
+  reportText += `Total: ${totalRequests}\n`;
   reportText += `Open: ${open}\n`;
   reportText += `In progress: ${inProgress}\n`;
   reportText += `Blocked: ${blocked}\n`;
@@ -87,7 +76,7 @@ export function buildMaintenanceReport(requests, nowText) {
   reportText += `Overdue: ${overdue}\n`;
   reportText += "--\n";
 
-  for (const item of d) {
+  for (const item of reportEntries) {
     reportText += [
       item.id,
       item.priority,

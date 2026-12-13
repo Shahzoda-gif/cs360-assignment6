@@ -33,3 +33,21 @@ const STATUS_LABEL_BY_CODE = {
 export function getStatusLabel(status) {
   return STATUS_LABEL_BY_CODE[status] ?? STATUS_LABEL_BY_CODE.open;
 }
+
+export function isHighPriority(request, ageHours) {
+  return request.impact === "high" || ageHours >= HIGH_PRIORITY_AGE_HOURS;
+}
+
+export function isMediumPriority(request, ageHours) {
+  return request.impact === "medium" || ageHours >= MEDIUM_PRIORITY_AGE_HOURS;
+}
+
+export function determinePriority(request, ageHours) {
+  if (isHighPriority(request, ageHours)) {
+    return PRIORITY_LABEL.HIGH;
+  }
+  if (isMediumPriority(request, ageHours)) {
+    return PRIORITY_LABEL.MEDIUM;
+  }
+  return PRIORITY_LABEL.LOW;
+}
